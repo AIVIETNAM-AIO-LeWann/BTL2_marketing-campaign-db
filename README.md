@@ -4,12 +4,13 @@
 
 <br>
 
-[![MySQL checks](https://github.com/AIVIETNAM-AIO-LeWann/BTL2_marketing-campaign-db/actions/workflows/part1.yml/badge.svg)](https://github.com/AIVIETNAM-AIO-LeWann/BTL2_marketing-campaign-db/actions/workflows/part1.yml)
-![MySQL 8.4](https://img.shields.io/badge/MySQL-8.4-4479A1?logo=mysql&logoColor=white)
-![Node.js 22.9+](https://img.shields.io/badge/Node.js-22.9%2B-5FA04E?logo=nodedotjs&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
-![SQL tests](https://img.shields.io/badge/SQL%20tests-127%20passed-2ea44f)
-![API tests](https://img.shields.io/badge/API%20tests-72%20passed-2ea44f)
+[![MySQL checks](https://github.com/AIVIETNAM-AIO-LeWann/BTL2_marketing-campaign-db/actions/workflows/part1.yml/badge.svg?branch=main)](https://github.com/AIVIETNAM-AIO-LeWann/BTL2_marketing-campaign-db/actions/workflows/part1.yml)
+
+![MySQL 8.4](https://img.shields.io/badge/MySQL-8.4-176fba?style=for-the-badge&logo=mysql&logoColor=white)
+![Node.js 22.9+](https://img.shields.io/badge/Node.js-22.9%2B-21864d?style=for-the-badge&logo=nodedotjs&logoColor=white)
+[![Docker Compose](https://img.shields.io/badge/Docker-Compose-584ad3?style=for-the-badge&logo=docker&logoColor=white)](docs/deploy-docker.md)
+[![127 bài kiểm thử SQL](https://img.shields.io/badge/SQL-127_tests-9b3aa6?style=for-the-badge)](#kiểm-thử)
+[![Web CRUD và CPA](https://img.shields.io/badge/Web-CRUD_%2B_CPA-b74715?style=for-the-badge)](#xem-nhanh)
 
 **Bài tập lớn 2 · Hệ cơ sở dữ liệu**
 
@@ -27,9 +28,9 @@ Một chiến dịch marketing chạy trên nhiều kênh (email, mạng xã h�
 
 <div align="center">
 
-| 15 | 93 | 6 + 2 | 127 + 72 |
+| 15 | 93 | 6 + 2 | 127 |
 |:---:|:---:|:---:|:---:|
-| **bảng** có ràng buộc đầy đủ | **trigger** bảo vệ quy tắc liên bảng | **procedure** và **function** phần 2 | **test** SQL và API đều đạt |
+| **bảng** có ràng buộc đầy đủ | **trigger** bảo vệ quy tắc liên bảng | **procedure** và **function** phần 2 | **test** SQL có thể chạy lại |
 
 </div>
 
@@ -86,7 +87,7 @@ Một chiến dịch marketing chạy trên nhiều kênh (email, mạng xã h�
 - **Báo cáo:** thực chi theo hoạt động, số hoạt động vượt ngân sách, chi phí trên một chuyển đổi.
 - **Thao tác nhanh:** bảng lệnh <kbd>Ctrl</kbd>+<kbd>K</kbd>, khung chi tiết, chuyển chiến dịch một chạm, thu gọn thanh bên <kbd>Ctrl</kbd>+<kbd>B</kbd>.
 - **Giao diện:** sáng và tối, nhiều tông màu, đủ trên điện thoại, thông báo lỗi bằng tiếng Việt.
-- **Truy cập:** kiểm tra axe không có vi phạm, tôn trọng `prefers-reduced-motion` và `prefers-contrast`.
+- **Truy cập:** bộ chọn chiến dịch hỗ trợ bàn phím. Giao diện tôn trọng `prefers-reduced-motion` và `prefers-contrast`.
 
 </td>
   </tr>
@@ -110,60 +111,24 @@ CALL sp_P2_ThemKhoanChi('NV02', JSON_OBJECT('MaKhoanChi','KC_X2','MaHoatDong','H
 
 ## Kiến trúc
 
-```mermaid
-flowchart LR
-    U([Người dùng]) -->|HTTPS| P{{"Caddy hoặc Cloudflare Tunnel"}}
-    P --> A["Ứng dụng Node.js - server.mjs"]
-    A -->|"role marketing_web: chỉ SELECT và EXECUTE"| D[("MySQL 8.4 - marketing_btl")]
-    D --> R["Procedure và function sp_P2 / fn_P2"]
-    R --> T["Trigger ràng buộc và cột tổng chi dẫn xuất"]
-```
+### Hệ thống tổng thể
 
-Một lần ghi khoản chi đi qua những bước nào:
+![Kiến trúc Campaign Desk từ trình duyệt qua Cloudflare hoặc Caddy đến Node.js và MySQL](docs/images/system-architecture.svg)
 
-```mermaid
-sequenceDiagram
-    autonumber
-    participant B as Trình duyệt
-    participant A as Ứng dụng Node.js
-    participant M as MySQL
-    B->>A: POST /api/expenses (kèm cookie phiên)
-    A->>A: kiểm tra phiên, đầu vào và nguồn yêu cầu
-    A->>M: CALL sp_P2_ThemKhoanChi(người ghi, JSON)
-    M->>M: xin khóa, kiểm tra RB15 và RB16
-    M->>M: INSERT KhoanChi, trigger cập nhật TongChiPhiThucTe
-    M-->>A: khoản chi vừa tạo, hoặc lỗi nghiệp vụ
-    A-->>B: 200 hoặc thông báo tiếng Việt
-```
+Cloudflare Tunnel hoặc Caddy chuyển yêu cầu HTTPS đến Node.js. Ứng dụng kết nối MySQL bằng role `marketing_web`, với quyền đọc và gọi các routine được cấp.
+
+### Luồng thêm khoản chi
+
+![Trình duyệt gửi yêu cầu thêm khoản chi, Node.js gọi thủ tục MySQL, trigger cập nhật tổng chi, API trả HTTP 201](docs/images/expense-sequence.svg)
+
+Nếu dữ liệu hợp lệ, MySQL ghi khoản chi và cập nhật `TongChiPhiThucTe` trong cùng giao dịch. Nếu vi phạm quy tắc phân công, khóa sổ hoặc kiểm tra dữ liệu, API trả lỗi bằng tiếng Việt.
 
 <details>
-<summary><b>Sơ đồ quan hệ giữa 15 bảng</b></summary>
+<summary><b>Lược đồ quan hệ của 15 bảng</b></summary>
 
-```mermaid
-erDiagram
-    NhanVien ||--o| TaiKhoan : "có"
-    NhanVien ||--o{ SoDienThoaiNhanVien : "có"
-    NhanVien ||--o{ NhanVien : "giám sát"
-    ThuongHieu ||--o{ ChienDich : "sở hữu"
-    NhanVien ||--o{ ChienDich : "phụ trách"
-    NhanVien ||--o{ PhanCong : "được giao"
-    ChienDich ||--o{ PhanCong : "có"
-    ChienDich ||--o{ HoatDongTrienKhai : "gồm"
-    KenhMarketing ||--o{ HoatDongTrienKhai : "chạy trên"
-    NhanVien ||--o{ HoatDongTrienKhai : "phụ trách"
-    HoatDongTrienKhai ||--o| HoatDongEmail : "là"
-    HoatDongTrienKhai ||--o| HoatDongMangXaHoi : "là"
-    HoatDongEmail ||--o{ HoatDongEmail_DanhSach : "gửi tới"
-    DanhSachNhanEmail ||--o{ HoatDongEmail_DanhSach : "dùng"
-    ThuongHieu ||--o{ DanhSachNhanEmail : "sở hữu"
-    ThuongHieu ||--o{ TaiKhoanMangXaHoi : "sở hữu"
-    KenhMarketing ||--o{ TaiKhoanMangXaHoi : "thuộc"
-    TaiKhoanMangXaHoi ||--o{ HoatDongMangXaHoi : "đăng qua"
-    HoatDongTrienKhai ||--o{ KhoanChi : "phát sinh"
-    NhanVien ||--o{ KhoanChi : "ghi nhận"
-    HoatDongTrienKhai ||--o{ KetQuaNgay : "đạt"
-    NhanVien ||--o{ KetQuaNgay : "cập nhật"
-```
+[![Lược đồ MySQL sau BTL2, có khóa chính, khóa ngoại và cột tổng thực chi](docs/images/database-schema.svg)](docs/images/database-schema.svg)
+
+Theo quy trình tạo nhân viên, mỗi nhân viên có đúng một tài khoản. Khóa ngoại `NhanVien.MaNguoiGiamSat` tự tham chiếu `NhanVien.MaNhanVien` và được phép để trống.
 
 </details>
 
@@ -299,8 +264,6 @@ Khóa tên `marketing_btl.integrity` được giữ đến hết workflow; phiê
 | [`test_constraints.py`](database/tests/test_constraints.py) | Ràng buộc phần 1: ca hợp lệ, ca cố ý vi phạm, quyền | 81 |
 | [`test_expense_integration.py`](database/tests/test_expense_integration.py) | Ghép CRUD, truy vấn và trigger 2.1–2.3 | 19 |
 | [`test_marketing_functions.py`](database/tests/test_marketing_functions.py) | Hai function 2.4 | 27 |
-| Kiểm thử API (Node) | Xác thực, giới hạn đăng nhập, kiểm tra đầu vào, CRUD, quyền | 72 |
-| Kiểm thử giao diện (Playwright, axe) | CRUD, biểu mẫu tiếng Việt, truy cập, không lỗi console | đạt |
 | GitHub Actions `MySQL checks` | Dựng CSDL sạch, chạy ba bộ SQL, kiểm tra role web, trên PR vào `main` và push lên `main`, `feat/**` | tự động |
 
 Kiểm thử SQL chạy trên database thử nghiệm đã nạp seed. Tài khoản kiểm thử là quản trị vì có ca kiểm tra quyền bằng một user tạm; user này được xóa ở cuối. Không ghi mật khẩu vào mã nguồn, dùng `MYSQL_PWD` hoặc option file của client.
@@ -311,7 +274,7 @@ python database/tests/test_expense_integration.py --mysql mysql --host 127.0.0.1
 python database/tests/test_marketing_functions.py --mysql mysql --host 127.0.0.1 --port 3306 --user root
 ```
 
-Kết quả chi tiết phần 1 ở [`docs/part1-test-results.md`](docs/part1-test-results.md).
+Kết quả chi tiết phần 1 ở [`docs/part1-test-results.md`](docs/part1-test-results.md). Để kiểm tra web và API trên dữ liệu mẫu, dùng [kịch bản trình bày](docs/part3-web.md#kịch-bản-trình-bày).
 
 ## Bảo mật
 
