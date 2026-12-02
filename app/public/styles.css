@@ -660,25 +660,24 @@ main {
   position: absolute;
   top: calc(100% + 8px);
   left: 0;
-  min-width: 280px;
-  max-width: min(380px, 84vw);
-  max-height: 340px;
+  width: min(400px, calc(100vw - 44px));
+  max-height: min(340px, var(--switcher-space, 340px));
   overflow: auto;
+  overscroll-behavior: contain;
   padding: 6px;
   border-radius: 16px;
-  border: 1px solid var(--border);
-  background: var(--glass-strong);
-  backdrop-filter: blur(26px) saturate(170%);
-  box-shadow: 0 24px 56px -14px #08150f7a, inset 0 1px 0 #ffffff24;
+  border: 1px solid color-mix(in srgb, var(--background), var(--foreground) 22%);
+  background: var(--background);
+  background: color-mix(in srgb, var(--background), var(--foreground) 7%);
+  color: var(--foreground);
+  box-shadow: 0 14px 40px #050b1766;
   display: grid;
   gap: 2px;
   z-index: 30;
-  transform-origin: top left;
-  animation: popover-in .26s var(--spring-snappy) both;
 }
-@keyframes popover-in {
-  from { opacity: 0; transform: translateY(-6px) scale(.95); filter: blur(3px); }
-  to { opacity: 1; transform: none; filter: blur(0); }
+.switcher-menu[data-placement='above'] {
+  top: auto;
+  bottom: calc(100% + 8px);
 }
 .campaign-option {
   display: flex;
@@ -686,7 +685,7 @@ main {
   justify-content: space-between;
   gap: 10px;
   width: 100%;
-  min-height: 40px;
+  min-height: 44px;
   padding: 8px 11px;
   border-radius: 11px;
   border: 0;
@@ -695,12 +694,15 @@ main {
   font-size: .875rem;
   font-weight: 560;
   text-align: left;
-  justify-content: space-between;
-  transition: background-color .18s ease, transform .22s var(--spring), color .18s ease;
+  white-space: normal;
+  transition: background-color .1s ease;
 }
-.campaign-option:hover {
+.campaign-option:hover, .campaign-option:focus-visible {
   background: var(--accent);
-  transform: translateX(3px);
+}
+.campaign-option:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
 }
 .campaign-option[aria-selected='true'] {
   background: color-mix(in srgb, var(--primary) 16%, transparent);
@@ -714,9 +716,7 @@ main {
   min-width: 0;
 }
 .campaign-option-copy span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .campaign-option-meta {
   display: inline-flex;
@@ -731,6 +731,7 @@ main {
   border-radius: 999px;
   background: var(--muted);
   color: var(--muted-foreground);
+  white-space: nowrap;
 }
 .status-chip.active {
   background: color-mix(in srgb, var(--primary) 20%, transparent);
@@ -1712,7 +1713,9 @@ dialog::backdrop { background: #0c1711a6; backdrop-filter: blur(7px); }
   .rail-footer { margin: 0 0 0 auto; border: 0; padding: 0; }
   .operator .avatar { display: none; }
   .mobile-motion { display: inline-flex; }
-  .context-bar { display: none; }
+  .context-bar { position: relative; top: auto; margin: 10px 12px 0; }
+  .context-bar > :is(.sidebar-toggle, .palette-trigger, .accent-picker, .desktop-motion) { display: none; }
+  .switcher-trigger { max-width: min(320px, 57vw); min-height: 44px; }
   main { margin-left: 0; transition: none; }
   .workspace { padding-inline: 12px; }
   .palette-hint { display: none; }
@@ -1805,8 +1808,8 @@ dialog::backdrop { background: #0c1711a6; backdrop-filter: blur(7px); }
   height: 100vh;
   pointer-events: none;
 }
-main, .topbar { position: relative; z-index: 2; }
-.topbar { position: fixed; z-index: 12; }
+main { position: relative; z-index: 2; }
+.topbar { z-index: 12; }
 
 /* Animated Rotating Liquid Aurora Border Beam (@property) */
 @property --beam-angle {
@@ -2399,37 +2402,6 @@ h1 {
     transform: scale(1.16) rotate(-10deg);
   }
 
-  /* Campaign switcher sliding liquid hover pill & staggered options */
-  .switcher-menu {
-    animation: popover-silk-in .36s var(--ease-out) both;
-  }
-  @keyframes popover-silk-in {
-    from { opacity: 0; transform: translateY(-8px) scale(.97); filter: blur(4px); }
-    to { opacity: 1; transform: none; filter: blur(0); }
-  }
-  .switcher-hover-pill {
-    position: absolute;
-    left: 6px;
-    right: 6px;
-    top: 0;
-    height: var(--sh, 40px);
-    border-radius: 11px;
-    background: var(--accent);
-    pointer-events: none;
-    z-index: 0;
-    opacity: 0;
-    transform: translateY(var(--sy, 6px));
-    transition: transform .34s var(--ease-out), height .28s var(--ease-out), opacity .22s ease;
-  }
-  .switcher-hover-pill[data-visible='true'] { opacity: 1; }
-  .campaign-option {
-    position: relative;
-    z-index: 1;
-    animation: row-silk-cascade .34s var(--ease-out) calc(var(--stagger-i, 0) * 26ms) both;
-    transition: transform .34s var(--ease-out), color .22s ease, background-color .22s ease;
-  }
-  .campaign-option:hover { background: transparent; transform: translateX(4px); }
-
   /* Floating Sliding Table Hover Rail (glides like silk row-to-row!) */
   .table-scroll { position: relative; }
   .table-hover-rail {
@@ -2696,7 +2668,7 @@ h1 {
 }
 
 /* Crystal Optical Backdrop Refraction across all Liquid Glass Panels */
-.stat, .panel, .context-bar, .topbar, .detail-drawer, dialog, #palette, .switcher-menu, .notice, .glass-tooltip {
+.stat, .panel, .context-bar, .topbar, .detail-drawer, dialog, #palette, .notice, .glass-tooltip {
   backdrop-filter: blur(22px) saturate(195%) brightness(1.05);
   -webkit-backdrop-filter: blur(22px) saturate(195%) brightness(1.05);
   box-shadow: var(--liquid-rim);
@@ -2708,7 +2680,6 @@ h1 {
 :root[data-theme='dark'] .detail-drawer,
 :root[data-theme='dark'] dialog,
 :root[data-theme='dark'] #palette,
-:root[data-theme='dark'] .switcher-menu,
 :root[data-theme='dark'] .notice,
 :root[data-theme='dark'] .glass-tooltip {
   backdrop-filter: blur(20px) saturate(200%) brightness(1.08);
@@ -2810,7 +2781,7 @@ input:focus, textarea:focus, select:focus {
 }
 
 /* Translucent Liquid Glass Overlays (Drawer, Modals, Palette, Switcher, Toast) */
-.detail-drawer, dialog, #palette, .switcher-menu, .notice, .glass-tooltip {
+.detail-drawer, dialog, #palette, .notice, .glass-tooltip {
   background: var(--glass-strong);
 }
 dialog::backdrop, .drawer-backdrop {
@@ -2880,7 +2851,7 @@ dialog::backdrop, .drawer-backdrop {
   thead th:hover { color: var(--foreground); }
   thead th:hover::after { transform: scaleX(1); opacity: .75; }
 
-  /* Smooth exit animations for filter chips & campaign switcher menu */
+  /* Smooth exit animations for filter chips */
   .filter-chip {
     transition: transform .32s var(--ease-out), opacity .26s ease, box-shadow .28s ease;
   }
@@ -2892,13 +2863,6 @@ dialog::backdrop, .drawer-backdrop {
     opacity: 0;
     transform: scale(.78) translateY(-4px);
     pointer-events: none;
-  }
-  .switcher-menu[data-closing='true'] {
-    animation: popover-silk-out .22s var(--ease-out) forwards;
-    pointer-events: none;
-  }
-  @keyframes popover-silk-out {
-    to { opacity: 0; transform: translateY(-6px) scale(.96); filter: blur(3px); }
   }
 
   /* Soft confirmation flash when a filter select or date changes */
@@ -2961,7 +2925,7 @@ body { background-attachment: scroll; }
   backdrop-filter: blur(14px) saturate(185%) brightness(1.06);
   -webkit-backdrop-filter: blur(14px) saturate(185%) brightness(1.06);
 }
-.detail-drawer, dialog, #palette, .switcher-menu, .notice, .glass-tooltip {
+.detail-drawer, dialog, #palette, .notice, .glass-tooltip {
   backdrop-filter: blur(18px) saturate(185%) brightness(1.06);
   -webkit-backdrop-filter: blur(18px) saturate(185%) brightness(1.06);
 }
@@ -2998,13 +2962,6 @@ input, textarea, select,
 @keyframes row-silk-cascade {
   from { opacity: 0; transform: translate3d(0, 10px, 0); }
   to { opacity: 1; transform: translate3d(0, 0, 0); }
-}
-@keyframes popover-silk-in {
-  from { opacity: 0; transform: translate3d(0, -8px, 0) scale(.97); }
-  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-}
-@keyframes popover-silk-out {
-  to { opacity: 0; transform: translate3d(0, -6px, 0) scale(.96); }
 }
 @keyframes drawer-silk-in {
   from { opacity: 0; transform: translate3d(44px, 0, 0); }
@@ -3918,9 +3875,6 @@ main { transition: margin-left .36s var(--ease-out); }
 @media (prefers-reduced-motion: no-preference) {
   /* VisionOS Levitating Capsule Sidebar Morph (interpolates top, bottom, width, radius simultaneously!) */
   .topbar {
-    top: var(--shell-inset);
-    bottom: var(--shell-inset);
-    left: var(--shell-inset);
     transform-origin: left center;
     transition:
       width .86s var(--ease-out),
@@ -4029,9 +3983,6 @@ main { transition: margin-left .36s var(--ease-out); }
   .detail-drawer { animation-duration: .74s; }
   .detail-drawer[data-closing='true'] { animation-duration: .46s; }
   .drawer-backdrop { animation-duration: .48s; }
-  .switcher-menu { animation-duration: .54s; }
-  .switcher-menu[data-closing='true'] { animation-duration: .36s; }
-  .switcher-hover-pill { transition: transform .52s var(--ease-out), height .44s var(--ease-out), opacity .34s ease; }
   .palette-active-pill { transition: transform .48s var(--ease-out), height .38s var(--ease-out), opacity .3s ease; }
   .notice { animation-duration: .68s; }
   dialog { transition: opacity .46s var(--ease-out), transform .58s var(--ease-out), display .46s allow-discrete, overlay .46s allow-discrete; }
