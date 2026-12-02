@@ -492,7 +492,6 @@ function renderActiveChips() {
       label: `Chiến dịch: ${cObj ? `${cObj.MaChienDich} · ${cObj.TenChienDich}` : camp}`,
       clear: () => {
         filters.elements.campaign.value = '';
-        $('campaign-switch').value = '';
         campaignSwitcher.sync();
         syncListActivity();
         void loadExpenses();
@@ -625,7 +624,6 @@ $('drawer-filter-activity')?.addEventListener('click', () => {
   const item = drawerItem;
   closeDrawer();
   filters.elements.campaign.value = item.MaChienDich;
-  $('campaign-switch').value = item.MaChienDich;
   campaignSwitcher.sync();
   syncListActivity();
   filters.elements.activity.value = item.MaHoatDong;
@@ -645,48 +643,45 @@ $('drawer-delete')?.addEventListener('click', () => {
 });
 
 // ==========================================================================
-// Campaign switcher (frosted-glass menu)
+// Campaign switcher
 // ==========================================================================
 function setupCampaignSwitcher() {
-  const select = $('campaign-switch');
+  const switcher = $('campaign-switcher');
   const trigger = $('switcher-trigger');
   const label = $('switcher-label');
   const menu = $('switcher-menu');
-  if (!trigger || !menu) return { render: () => {}, sync: () => {} };
+  const filter = () => $(activePage === 'bao-cao' ? 'report-campaign' : 'list-campaign');
+  const visibleOptions = () => [...menu.querySelectorAll('.campaign-option:not([hidden])')];
 
   function closeMenu() {
-    if (menu.hidden) return;
     trigger.setAttribute('aria-expanded', 'false');
-    if (!motionAllowed()) {
-      menu.hidden = true;
-      return;
-    }
-    menu.dataset.closing = 'true';
-    const done = () => {
-      delete menu.dataset.closing;
-      menu.hidden = true;
-    };
-    menu.addEventListener('animationend', done, { once: true });
-    setTimeout(done, 240);
+    menu.hidden = true;
   }
 
-  function openMenu() {
-    delete menu.dataset.closing;
+  function positionMenu() {
+    const bounds = trigger.getBoundingClientRect();
+    const below = window.innerHeight - bounds.bottom - 16;
+    const above = bounds.top - 16;
+    const openAbove = below < Math.min(menu.scrollHeight + 2, 340) && above > below;
+    menu.dataset.placement = openAbove ? 'above' : 'below';
+    menu.style.setProperty('--switcher-space', `${Math.max(0, openAbove ? above : below)}px`);
+  }
+
+  function openMenu(fromEnd = false) {
     menu.hidden = false;
     trigger.setAttribute('aria-expanded', 'true');
-    const selected = menu.querySelector('[aria-selected="true"]') ?? menu.querySelector('.campaign-option');
-    selected?.focus();
+    positionMenu();
+    const options = visibleOptions();
+    (options.find(btn => btn.getAttribute('aria-selected') === 'true') ?? options.at(fromEnd ? -1 : 0))?.focus();
   }
 
-  function statusLabel(status) {
-    if (status === 'HOAN_THANH') return ['Hoàn thành', 'locked'];
-    if (status === 'HUY') return ['Đã hủy', 'locked'];
-    if (status === 'DANG_CHAY') return ['Đang chạy', 'active'];
-    return [status || '', ''];
-  }
+  const states = {
+    NHAP: ['Nháp', ''], DA_DUYET: ['Đã duyệt', ''],
+    DANG_THUC_HIEN: ['Đang thực hiện', 'active'], TAM_DUNG: ['Tạm dừng', ''],
+    HOAN_THANH: ['Hoàn thành', 'locked'], HUY: ['Đã hủy', 'locked'],
+  };
 
   function render() {
-    const current = select.value;
     const entries = [
       { value: '', label: 'Tất cả chiến dịch', status: '' },
       ...(catalog?.campaigns ?? []).map(c => ({
@@ -695,25 +690,13 @@ function setupCampaignSwitcher() {
         status: c.TrangThai,
       })),
     ];
-    const hoverPill = document.createElement('span');
-    hoverPill.className = 'switcher-hover-pill';
-    hoverPill.setAttribute('aria-hidden', 'true');
-
-    const moveHover = (btn) => {
-      if (!btn) { hoverPill.dataset.visible = 'false'; return; }
-      hoverPill.style.setProperty('--sy', `${btn.offsetTop}px`);
-      hoverPill.style.setProperty('--sh', `${btn.offsetHeight}px`);
-      hoverPill.dataset.visible = 'true';
-    };
-
-    const optionNodes = entries.map((entry, idx) => {
+    const optionNodes = entries.map(entry => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'campaign-option';
       btn.setAttribute('role', 'option');
-      btn.setAttribute('aria-selected', String(entry.value === current));
+      btn.tabIndex = -1;
       btn.dataset.value = entry.value;
-      btn.style.setProperty('--stagger-i', String(Math.min(idx, 10)));
 
       const copy = document.createElement('span');
       copy.className = 'campaign-option-copy';
@@ -724,7 +707,7 @@ function setupCampaignSwitcher() {
       const meta = document.createElement('span');
       meta.className = 'campaign-option-meta';
       if (entry.status) {
-        const [stText, stClass] = statusLabel(entry.status);
+        const [stText, stClass] = states[entry.status] ?? ['Chưa rõ trạng thái', ''];
         const chip = document.createElement('span');
         chip.className = `status-chip ${stClass}`.trim();
         chip.textContent = stText;
@@ -735,30 +718,33 @@ function setupCampaignSwitcher() {
       meta.append(check);
 
       btn.append(copy, meta);
-      btn.addEventListener('pointerenter', () => moveHover(btn));
-      btn.addEventListener('focus', () => moveHover(btn));
       btn.addEventListener('click', () => {
+        trigger.focus();
         closeMenu();
+        const select = filter();
         if (select.value !== entry.value) {
           select.value = entry.value;
           select.dispatchEvent(new Event('change', { bubbles: true }));
         }
-        sync();
-        trigger.focus();
       });
       return btn;
     });
 
-    menu.replaceChildren(hoverPill, ...optionNodes);
-    menu.onpointerleave = () => moveHover(null);
+    menu.replaceChildren(...optionNodes);
+    trigger.disabled = !(catalog?.campaigns.length);
     sync();
   }
 
   function sync() {
-    const selectedOption = select.selectedOptions[0];
-    label.textContent = selectedOption ? selectedOption.textContent : 'Tất cả chiến dịch';
+    const select = filter();
+    const report = activePage === 'bao-cao';
+    label.textContent = select.selectedOptions[0]?.textContent ?? (report ? 'Chọn chiến dịch' : 'Tất cả chiến dịch');
+    trigger.title = label.textContent;
+    const pageTitle = report ? 'Báo cáo chi phí' : 'Khoản chi marketing';
+    document.title = `${select.value ? label.textContent : pageTitle} · Campaign Desk`;
     for (const btn of menu.querySelectorAll('.campaign-option')) {
-      btn.setAttribute('aria-selected', String(btn.dataset.value === select.value));
+      btn.hidden = report && btn.dataset.value === '';
+      btn.setAttribute('aria-selected', String(!btn.hidden && btn.dataset.value === select.value));
     }
   }
 
@@ -766,18 +752,36 @@ function setupCampaignSwitcher() {
     if (menu.hidden) openMenu();
     else closeMenu();
   });
+  trigger.addEventListener('keydown', event => {
+    if (menu.hidden && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      event.preventDefault();
+      openMenu(event.key === 'ArrowUp');
+    }
+  });
   document.addEventListener('pointerdown', (e) => {
-    if (!menu.hidden && !(e.target instanceof Element && e.target.closest('#campaign-switcher'))) closeMenu();
+    if (!menu.hidden && !switcher.contains(e.target)) closeMenu();
+  });
+  switcher.addEventListener('focusout', event => {
+    if (!switcher.contains(event.relatedTarget)) closeMenu();
+  });
+  window.addEventListener('resize', () => { if (!menu.hidden) positionMenu(); });
+  switcher.addEventListener('keydown', event => {
+    if (menu.hidden || event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    trigger.focus();
+    closeMenu();
   });
   menu.addEventListener('keydown', (e) => {
-    const opts = [...menu.querySelectorAll('.campaign-option')];
+    const opts = visibleOptions();
     const idx = opts.indexOf(document.activeElement);
-    if (e.key === 'Escape') { e.preventDefault(); closeMenu(); trigger.focus(); }
+    if (e.key === 'Home') { e.preventDefault(); opts[0]?.focus(); }
+    else if (e.key === 'End') { e.preventDefault(); opts.at(-1)?.focus(); }
     else if (e.key === 'ArrowDown') { e.preventDefault(); opts[(idx + 1) % opts.length]?.focus(); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); opts[(idx - 1 + opts.length) % opts.length]?.focus(); }
   });
 
-  return { render, sync };
+  return { render, sync, close: closeMenu };
 }
 
 const campaignSwitcher = setupCampaignSwitcher();
@@ -1507,6 +1511,8 @@ function swapBreadcrumb(nextLabel) {
 
 function showPage(active = pageFromHash()) {
   activePage = active;
+  campaignSwitcher.close();
+  campaignSwitcher.sync();
   swapBreadcrumb(active === 'bao-cao' ? 'Báo cáo' : 'Khoản chi');
   hideTooltip();
   closeDrawer();
@@ -1577,7 +1583,6 @@ filters.addEventListener('submit', event => {
 filters.addEventListener('reset', () => setTimeout(() => {
   if (!catalog) return;
   dismissBanner(); syncListActivity(); setDates(filters);
-  $('campaign-switch').value = '';
   campaignSwitcher.sync();
   quickSort.sync();
   void loadExpenses();
@@ -1585,7 +1590,6 @@ filters.addEventListener('reset', () => setTimeout(() => {
 $('list-campaign').addEventListener('change', () => {
   if (!catalog) return;
   syncListActivity();
-  $('campaign-switch').value = $('list-campaign').value;
   campaignSwitcher.sync();
   void loadExpenses();
 });
@@ -1601,7 +1605,12 @@ filters.elements.q.addEventListener('input', () => {
   searchDebounce = setTimeout(() => void loadExpenses(), 180);
 });
 
-$('report-campaign').addEventListener('change', () => { if (catalog) { syncReportActivity(); void loadReports(); } });
+$('report-campaign').addEventListener('change', () => {
+  if (!catalog) return;
+  campaignSwitcher.sync();
+  syncReportActivity();
+  void loadReports();
+});
 $('report-activity').addEventListener('change', () => { if (catalog) void loadReports(); });
 reportFilters.elements.from.addEventListener('change', () => { if (catalog && reportFilters.elements.from.value <= reportFilters.elements.to.value) void loadReports(); });
 reportFilters.elements.to.addEventListener('change', () => { if (catalog && reportFilters.elements.from.value <= reportFilters.elements.to.value) void loadReports(); });
@@ -1689,7 +1698,7 @@ const openPalette = setupPalette(() => [
     icon: 'layers',
     run: () => {
       goTo('khoan-chi');
-      $('campaign-switch').value = $('list-campaign').value = c.MaChienDich;
+      $('list-campaign').value = c.MaChienDich;
       campaignSwitcher.sync();
       syncListActivity();
       void loadExpenses();
@@ -1727,26 +1736,6 @@ $('focus-open').addEventListener('click', () => {
   $('expense-results').scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth', block: 'start' });
 });
 
-$('campaign-switch').addEventListener('change', event => {
-  const code = event.target.value;
-  $('list-campaign').value = code;
-  syncListActivity();
-  campaignSwitcher.sync();
-  if (code && [...$('report-campaign').options].some(o => o.value === code)) {
-    $('report-campaign').value = code;
-    syncReportActivity();
-  }
-  const name = event.target.selectedOptions[0]?.textContent ?? 'Tất cả chiến dịch';
-  document.title = code ? `${name} · Campaign Desk` : 'Campaign Desk · Khoản chi marketing';
-  if (motionAllowed()) {
-    $('workspace').animate?.(
-      [{ opacity: .45, transform: 'translateY(10px) scale(.994)', filter: 'blur(3px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
-      { duration: 340, easing: 'cubic-bezier(.22, 1, .36, 1)' },
-    );
-  }
-  void loadExpenses();
-  if (activePage === 'bao-cao') void loadReports();
-});
 
 document.addEventListener('keydown', event => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b' && !event.shiftKey && !event.altKey) {
@@ -1770,7 +1759,6 @@ try {
   const campaigns = () => catalog.campaigns.map(c => option(c.MaChienDich, `${c.MaChienDich} · ${c.TenChienDich}`));
   replaceOptions($('list-campaign'), campaigns(), 'Tất cả chiến dịch');
   replaceOptions($('report-campaign'), campaigns());
-  replaceOptions($('campaign-switch'), campaigns(), 'Tất cả chiến dịch');
   campaignSwitcher.render();
   syncListActivity();
   syncReportActivity();
